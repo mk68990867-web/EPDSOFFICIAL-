@@ -1,0 +1,180 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered client account profile for EPD'S OFFICIAL.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "User display name (1-80 chars)." },
+        "email": { "type": "string", "description": "User verified email address." },
+        "firstVideoUsed": { "type": "boolean", "description": "One-way flag indicating whether the free 1st video has been redeemed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "email", "firstVideoUsed", "createdAt", "updatedAt"]
+    },
+    "EditingOrder": {
+      "title": "EditingOrder",
+      "description": "Video editing order submitted by a logged-in client and managed by the EPD'S OFFICIAL team.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "clientName": { "type": "string", "description": "Client name." },
+        "clientEmail": { "type": "string", "description": "Client email." },
+        "videoType": {
+          "type": "string",
+          "enum": ["GAMING", "YOUTUBE", "VLOG", "SHORT", "REEL", "TIKTOK", "LONG_FORM"]
+        },
+        "priceTier": {
+          "type": "string",
+          "enum": ["FIRST_FREE", "SHORT_2", "LONG_6"]
+        },
+        "amountUsd": { "type": "number", "description": "Exact order price in USD (0, 2, or 6)." },
+        "videoLink": { "type": "string", "description": "HTTP/HTTPS source footage link." },
+        "details": { "type": "string", "description": "Creative brief and editing instructions." },
+        "paymentMethod": { "type": "string", "enum": ["GOOGLE_PAY"] },
+        "paymentRef": { "type": "string", "description": "Optional Google Pay transaction reference." },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["FREE_CLAIM", "PAID_SUBMITTED", "VERIFIED", "PENDING"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "IN_PROGRESS", "IN_REVIEW", "COMPLETED", "CANCELLED"]
+        },
+        "deliveryTime": { "type": "string", "description": "Estimated delivery window set by Admin." },
+        "teamRemarks": { "type": "string", "description": "Remarks/feedback written by Admin." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "clientName",
+        "clientEmail",
+        "videoType",
+        "priceTier",
+        "amountUsd",
+        "videoLink",
+        "details",
+        "paymentMethod",
+        "paymentRef",
+        "paymentStatus",
+        "status",
+        "deliveryTime",
+        "teamRemarks",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProSubscription": {
+      "title": "ProSubscription",
+      "description": "Pro Plan membership unlocking priority support and urgent email contact.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "planType": { "type": "string", "enum": ["WEEKLY", "MONTHLY", "YEARLY"] },
+        "priceDisplay": { "type": "string", "enum": ["$2/week", "$5.99/month", "$20/year"] },
+        "paymentMethod": { "type": "string", "enum": ["GOOGLE_PAY"] },
+        "paymentRef": { "type": "string" },
+        "planStatus": { "type": "string", "enum": ["ACTIVE", "EXPIRED", "CANCELLED"] },
+        "prioritySupport": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "userEmail",
+        "planType",
+        "priceDisplay",
+        "paymentMethod",
+        "paymentRef",
+        "planStatus",
+        "prioritySupport",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Direct website/app contact or custom/bulk pricing inquiry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderEmail": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "inquiryType": { "type": "string", "enum": ["CUSTOM_PRICING", "BULK_WORK", "GENERAL", "SUPPORT"] },
+        "msgStatus": { "type": "string", "enum": ["NEW", "REPLIED", "RESOLVED"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "senderName",
+        "senderEmail",
+        "subject",
+        "message",
+        "inquiryType",
+        "msgStatus",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Allowlisted team member UID granted Admin Panel access.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string" },
+        "label": { "type": "string" },
+        "addedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "label", "addedBy", "createdAt"]
+    },
+    "ProSupportConfig": {
+      "title": "ProSupportConfig",
+      "description": "Urgent contact details revealed exclusively to active Pro Plan members and admins.",
+      "type": "object",
+      "properties": {
+        "urgentEmail": { "type": "string" },
+        "slaNote": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["urgentEmail", "slaNote", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile and one-time free video claim state."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/EditingOrder" },
+      "description": "Video editing orders readable by owner and team admins."
+    },
+    "/pro_subscriptions/{userId}": {
+      "schema": { "$ref": "#/entities/ProSubscription" },
+      "description": "Pro Plan membership state keyed by user UID."
+    },
+    "/contact_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact and custom/bulk pricing inquiries."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Authorized EPD'S OFFICIAL team admin UIDs."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/ProSupportConfig" },
+      "description": "Protected Pro Plan support contact configuration."
+    }
+  }
+}

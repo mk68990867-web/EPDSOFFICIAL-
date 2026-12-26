@@ -1,0 +1,6 @@
+{
+  "name": "EPD'S OFFICIAL",
+  "description": "Premium video editing agency app with ordering, Google Pay checkout, Pro Plan priority support, client order history, and team admin panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

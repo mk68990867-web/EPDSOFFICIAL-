@@ -1,0 +1,332 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email == 'mk68990867@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isActiveProUser() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/pro_subscriptions/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/pro_subscriptions/$(request.auth.uid)).data.planStatus == 'ACTIVE';
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.firstVideoUsed is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOrderPrice(tier, amount) {
+      return (tier == 'FIRST_FREE' && amount == 0) ||
+             (tier == 'SHORT_2' && amount == 2) ||
+             (tier == 'LONG_6' && amount == 6);
+    }
+
+    function isValidOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 80 &&
+             data.clientEmail is string && data.clientEmail.size() >= 3 && data.clientEmail.size() <= 120 &&
+             data.videoType in ['GAMING', 'YOUTUBE', 'VLOG', 'SHORT', 'REEL', 'TIKTOK', 'LONG_FORM'] &&
+             data.priceTier in ['FIRST_FREE', 'SHORT_2', 'LONG_6'] &&
+             (data.amountUsd is int || data.amountUsd is float) &&
+             isValidOrderPrice(data.priceTier, data.amountUsd) &&
+             data.videoLink is string && data.videoLink.size() >= 8 && data.videoLink.size() <= 500 &&
+             data.videoLink.matches('^https?://.+') &&
+             data.details is string && data.details.size() >= 5 && data.details.size() <= 1500 &&
+             data.paymentMethod == 'GOOGLE_PAY' &&
+             data.paymentRef is string && data.paymentRef.size() <= 80 &&
+             data.paymentStatus in ['FREE_CLAIM', 'PAID_SUBMITTED', 'VERIFIED', 'PENDING'] &&
+             data.status in ['PENDING', 'IN_PROGRESS', 'IN_REVIEW', 'COMPLETED', 'CANCELLED'] &&
+             data.deliveryTime is string && data.deliveryTime.size() <= 120 &&
+             data.teamRemarks is string && data.teamRemarks.size() <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProPrice(planType, priceDisplay) {
+      return (planType == 'WEEKLY' && priceDisplay == '$2/week') ||
+             (planType == 'MONTHLY' && priceDisplay == '$5.99/month') ||
+             (planType == 'YEARLY' && priceDisplay == '$20/year');
+    }
+
+    function isValidProSub(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+             data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 120 &&
+             data.planType in ['WEEKLY', 'MONTHLY', 'YEARLY'] &&
+             data.priceDisplay is string && data.priceDisplay.size() >= 4 && data.priceDisplay.size() <= 20 &&
+             isValidProPrice(data.planType, data.priceDisplay) &&
+             data.paymentMethod == 'GOOGLE_PAY' &&
+             data.paymentRef is string && data.paymentRef.size() <= 80 &&
+             data.planStatus in ['ACTIVE', 'EXPIRED', 'CANCELLED'] &&
+             data.prioritySupport is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidContactMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+             data.senderEmail is string && data.senderEmail.size() >= 3 && data.senderEmail.size() <= 120 &&
+             data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 120 &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 1500 &&
+             data.inquiryType in ['CUSTOM_PRICING', 'BULK_WORK', 'GENERAL', 'SUPPORT'] &&
+             data.msgStatus in ['NEW', 'REPLIED', 'RESOLVED'] &&
+             data.adminNote is string && data.adminNote.size() <= 500 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminMember(data, adminUid) {
+      return data.adminUid is string && data.adminUid == adminUid &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+             data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidProSupportConfig(data) {
+      return data.urgentEmail is string && data.urgentEmail.size() >= 3 && data.urgentEmail.size() <= 120 &&
+             data.slaNote is string && data.slaNote.size() >= 2 && data.slaNote.size() <= 200 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- 1. USERS ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'firstVideoUsed', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'firstVideoUsed', 'createdAt', 'updatedAt']) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().firstVideoUsed == false &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().email == existing().email && (
+                         (isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'firstVideoUsed', 'updatedAt'])) ||
+                         (request.auth.uid == userId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])) ||
+                         (request.auth.uid == userId &&
+                           existing().firstVideoUsed == false &&
+                           incoming().firstVideoUsed == true &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['firstVideoUsed', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- 2. ORDERS ---
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'clientName', 'clientEmail', 'videoType', 'priceTier',
+                         'amountUsd', 'videoLink', 'details', 'paymentMethod', 'paymentRef',
+                         'paymentStatus', 'status', 'deliveryTime', 'teamRemarks',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'clientName', 'clientEmail', 'videoType', 'priceTier',
+                         'amountUsd', 'videoLink', 'details', 'paymentMethod', 'paymentRef',
+                         'paymentStatus', 'status', 'deliveryTime', 'teamRemarks',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().deliveryTime == '' &&
+                       incoming().teamRemarks == '' &&
+                       isValidOrder(incoming()) && (
+                         (incoming().priceTier == 'FIRST_FREE' &&
+                           incoming().paymentStatus == 'FREE_CLAIM' &&
+                           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.firstVideoUsed == false) ||
+                         (incoming().priceTier != 'FIRST_FREE' &&
+                           incoming().paymentStatus in ['PAID_SUBMITTED', 'PENDING'])
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'deliveryTime', 'teamRemarks', 'paymentStatus', 'updatedAt'
+                           ])) ||
+                         (existing().userId == request.auth.uid &&
+                           existing().status == 'PENDING' &&
+                           incoming().status == 'CANCELLED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid &&
+                           existing().status == 'PENDING' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'videoLink', 'details', 'paymentRef', 'updatedAt'
+                           ]))
+                       );
+
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // --- 3. PRO SUBSCRIPTIONS ---
+    match /pro_subscriptions/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'userName', 'userEmail', 'planType', 'priceDisplay',
+                         'paymentMethod', 'paymentRef', 'planStatus', 'prioritySupport',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userName', 'userEmail', 'planType', 'priceDisplay',
+                         'paymentMethod', 'paymentRef', 'planStatus', 'prioritySupport',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().planStatus == 'ACTIVE' &&
+                       incoming().prioritySupport == true &&
+                       isValidProSub(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidProSub(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'planType', 'priceDisplay', 'planStatus', 'prioritySupport', 'paymentRef', 'updatedAt'
+                           ])) ||
+                         (request.auth.uid == userId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'planType', 'priceDisplay', 'planStatus', 'prioritySupport', 'paymentRef', 'updatedAt'
+                           ]) &&
+                           incoming().planStatus in ['ACTIVE', 'CANCELLED'] &&
+                           incoming().prioritySupport == (incoming().planStatus == 'ACTIVE'))
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- 4. CONTACT MESSAGES ---
+    match /contact_messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'senderName', 'senderEmail', 'subject', 'message',
+                         'inquiryType', 'msgStatus', 'adminNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'senderName', 'senderEmail', 'subject', 'message',
+                         'inquiryType', 'msgStatus', 'adminNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().msgStatus == 'NEW' &&
+                       incoming().adminNote == '' &&
+                       isValidContactMessage(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(messageId) &&
+                       isValidContactMessage(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['msgStatus', 'adminNote', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    // --- 5. ADMINS ALLOWLIST ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidId(adminUid) &&
+                       incoming().keys().hasAll(['adminUid', 'label', 'addedBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['adminUid', 'label', 'addedBy', 'createdAt']) &&
+                       isValidAdminMember(incoming(), adminUid);
+
+      allow update: if isAdmin() &&
+                       isValidId(adminUid) &&
+                       isValidAdminMember(incoming(), adminUid) &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['label']);
+
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    // --- 6. PROTECTED PRO SUPPORT CONFIG ---
+    match /app_config/{configId} {
+      allow get: if isSignedIn() &&
+                    isValidId(configId) &&
+                    configId == 'pro_support' &&
+                    (isAdmin() || isActiveProUser());
+      allow list: if false;
+
+      allow create, update: if isAdmin() &&
+                               isValidId(configId) &&
+                               configId == 'pro_support' &&
+                               incoming().keys().hasAll(['urgentEmail', 'slaNote', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['urgentEmail', 'slaNote', 'updatedAt']) &&
+                               isValidProSupportConfig(incoming());
+
+      allow delete: if false;
+    }
+  }
+}
